@@ -1,0 +1,6 @@
+{
+  "name": "@captchlm/shared",
+  "private": true,
+  "type": "module",
+  "exports": "./src/contract.ts"
+}
