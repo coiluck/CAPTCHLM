@@ -1,0 +1,9 @@
+{
+  "name": "captchlm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "dev:worker": "pnpm --filter worker dev"
+  }
+}
