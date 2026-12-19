@@ -2,14 +2,15 @@ import { DurableObject } from 'cloudflare:workers'
 import type { AnamorphosisAnswer, Challenge, Verdict } from '@captchlm/shared'
 import { tracing } from '../challenges/tracing'
 import { anamorphosis } from '../challenges/anamorphosis'
+import { net, type NetSolution } from '../challenges/net'
 
-type Solutions = { tracing: number, anamorphosis: AnamorphosisAnswer }
+type Solutions = { tracing: number, anamorphosis: AnamorphosisAnswer, net: NetSolution }
 const challenges: {
   [K in Challenge['type']]: {
     issue(): { data: Extract<Challenge, { type: K }>['data'], solution: Solutions[K] }
     judge(answer: unknown, solution: Solutions[K]): boolean | null
   }
-} = { tracing, anamorphosis }
+} = { tracing, anamorphosis, net }
 
 interface State<K extends Challenge['type'] = Challenge['type']> {
   type: K
@@ -27,7 +28,9 @@ export class ChallengeSession extends DurableObject<Env> {
   async issue(type: Challenge['type']) {
     const expiresAt = Date.now() + 5 * 60_000
     const { data, solution } = challenges[type].issue()
-    const state: State = { type, expiresAt, attemptsLeft: 3, passed: false, solution }
+    // 展開図は、同じ動きをもう一度見ると押す時刻を先に計算できるので、1回だけ答えられる。
+    const attemptsLeft = type === 'net' ? 1 : 3
+    const state: State = { type, expiresAt, attemptsLeft, passed: false, solution }
     await this.ctx.storage.setAlarm(expiresAt)
     await this.ctx.storage.put('state', state)
     return { type, expiresAt, data }
@@ -45,7 +48,9 @@ export class ChallengeSession extends DurableObject<Env> {
       state.attemptsLeft--
       state.passed = correct
       await storage.put('state', state)
-      return { correct, attemptsLeft: state.attemptsLeft } satisfies Verdict
+      const { solution } = state
+      const endStar = typeof solution === 'object' && 'tops' in solution ? solution.endStar : undefined
+      return { correct, attemptsLeft: state.attemptsLeft, endStar } satisfies Verdict
     })
   }
 

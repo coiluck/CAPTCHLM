@@ -5,16 +5,20 @@ import { issueChallenge, verifyChallenge } from './api/challenges'
 import { ApiError } from './api/client'
 import Tracing from './challenges/Tracing.vue'
 import Anamorphosis from './challenges/Anamorphosis.vue'
+import Net from './challenges/Net.vue'
 
-const views: Record<Challenge['type'], Component> = { tracing: Tracing, anamorphosis: Anamorphosis }
-const type = new URLSearchParams(location.search).get('type') === 'tracing' ? 'tracing' : 'anamorphosis'
+const views: Record<Challenge['type'], Component> = { tracing: Tracing, anamorphosis: Anamorphosis, net: Net }
+const requested = new URLSearchParams(location.search).get('type')
+const type = requested === 'tracing' || requested === 'net' ? requested : 'anamorphosis'
 const current = shallowRef<Challenge>()
 const phase = ref<'loading' | 'ready' | 'checking' | 'passed' | 'restart'>('loading')
 const result = ref<'right' | 'wrong'>()
+const endStar = shallowRef<number[]>()
 const message = ref('')
 
 async function start() {
   result.value = undefined
+  endStar.value = undefined
   current.value = undefined
   phase.value = 'loading'
   message.value = '読み込み中…'
@@ -34,14 +38,15 @@ async function verify(answer: Answer) {
   phase.value = 'checking'
   message.value = '判定中…'
   try {
-    const { correct, attemptsLeft } = await verifyChallenge(current.value.challengeId, answer)
+    const { correct, attemptsLeft, ...verdict } = await verifyChallenge(current.value.challengeId, answer)
+    endStar.value = verdict.endStar
     result.value = correct ? 'right' : 'wrong'
     if (correct) {
       phase.value = 'passed'
       message.value = '正解！'
     } else if (attemptsLeft === 0) {
       phase.value = 'restart'
-      message.value = '不正解。回答回数の上限に達しました。'
+      message.value = type === 'net' ? '不正解。別の問題でもう一度挑戦しよう。' : '不正解。回答回数の上限に達しました。'
     } else {
       phase.value = 'ready'
       message.value = `不正解。あと${attemptsLeft}回挑戦できます。`
@@ -74,6 +79,7 @@ start()
         :data="current.data"
         :disabled="phase !== 'ready'"
         :result="result"
+        v-bind="current.type === 'net' ? { endStar } : {}"
         @answer="verify"
       />
       <p role="status">{{ message }}</p>
