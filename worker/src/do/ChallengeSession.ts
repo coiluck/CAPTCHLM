@@ -1,15 +1,26 @@
 import { DurableObject } from 'cloudflare:workers'
-import type { Challenge, Verdict } from '@captchlm/shared'
+import type { AnamorphosisAnswer, Challenge, Verdict } from '@captchlm/shared'
 import { tracing } from '../challenges/tracing'
+import { anamorphosis } from '../challenges/anamorphosis'
 
-const challenges = { tracing }
+type Solutions = { tracing: number, anamorphosis: AnamorphosisAnswer }
+const challenges: {
+  [K in Challenge['type']]: {
+    issue(): { data: Extract<Challenge, { type: K }>['data'], solution: Solutions[K] }
+    judge(answer: unknown, solution: Solutions[K]): boolean | null
+  }
+} = { tracing, anamorphosis }
 
-interface State {
-  type: Challenge['type']
+interface State<K extends Challenge['type'] = Challenge['type']> {
+  type: K
+  solution: Solutions[K]
   expiresAt: number
   attemptsLeft: number
   passed: boolean
-  solution: number
+}
+
+function judge<K extends Challenge['type']>(answer: unknown, state: State<K>) {
+  return challenges[state.type].judge(answer, state.solution)
 }
 
 export class ChallengeSession extends DurableObject<Env> {
@@ -28,7 +39,7 @@ export class ChallengeSession extends DurableObject<Env> {
       if (!state || Date.now() >= state.expiresAt) return 'expired'
       if (state.passed || !state.attemptsLeft) return 'closed'
 
-      const correct = challenges[state.type].judge(answer, state.solution)
+      const correct = judge(answer, state)
       if (correct === null) return 'invalid'
 
       state.attemptsLeft--

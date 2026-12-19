@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import type { Challenge, TracingAnswer } from '@captchlm/shared'
+import { ref, shallowRef, type Component } from 'vue'
+import type { Answer, Challenge } from '@captchlm/shared'
 import { issueChallenge, verifyChallenge } from './api/challenges'
 import { ApiError } from './api/client'
 import Tracing from './challenges/Tracing.vue'
+import Anamorphosis from './challenges/Anamorphosis.vue'
 
-const views = { tracing: Tracing }
-const current = ref<Challenge>()
+const views: Record<Challenge['type'], Component> = { tracing: Tracing, anamorphosis: Anamorphosis }
+const type = new URLSearchParams(location.search).get('type') === 'tracing' ? 'tracing' : 'anamorphosis'
+const current = shallowRef<Challenge>()
 const phase = ref<'loading' | 'ready' | 'checking' | 'passed' | 'restart'>('loading')
 const result = ref<'right' | 'wrong'>()
 const message = ref('')
@@ -17,7 +19,7 @@ async function start() {
   phase.value = 'loading'
   message.value = '読み込み中…'
   try {
-    current.value = await issueChallenge('tracing')
+    current.value = await issueChallenge(type)
     phase.value = 'ready'
     message.value = ''
   } catch {
@@ -26,7 +28,7 @@ async function start() {
   }
 }
 
-async function verify(answer: TracingAnswer) {
+async function verify(answer: Answer) {
   if (!current.value || phase.value !== 'ready') return
   result.value = undefined
   phase.value = 'checking'
