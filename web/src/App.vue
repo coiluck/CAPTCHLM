@@ -1,91 +1,9 @@
-<script setup lang="ts">
-import { ref, shallowRef, type Component } from 'vue'
-import type { Answer, Challenge } from '@captchlm/shared'
-import { issueChallenge, verifyChallenge } from './api/challenges'
-import { ApiError } from './api/client'
-import Tracing from './challenges/Tracing.vue'
-import Anamorphosis from './challenges/Anamorphosis.vue'
-import Net from './challenges/Net.vue'
-
-const views: Record<Challenge['type'], Component> = { tracing: Tracing, anamorphosis: Anamorphosis, net: Net }
-const requested = new URLSearchParams(location.search).get('type')
-const type = requested === 'tracing' || requested === 'net' ? requested : 'anamorphosis'
-const current = shallowRef<Challenge>()
-const phase = ref<'loading' | 'ready' | 'checking' | 'passed' | 'restart'>('loading')
-const result = ref<'right' | 'wrong'>()
-const endStar = shallowRef<number[]>()
-const message = ref('')
-
-async function start() {
-  result.value = undefined
-  endStar.value = undefined
-  current.value = undefined
-  phase.value = 'loading'
-  message.value = '読み込み中…'
-  try {
-    current.value = await issueChallenge(type)
-    phase.value = 'ready'
-    message.value = ''
-  } catch {
-    phase.value = 'restart'
-    message.value = '問題を取得できませんでした。'
-  }
-}
-
-async function verify(answer: Answer) {
-  if (!current.value || phase.value !== 'ready') return
-  result.value = undefined
-  phase.value = 'checking'
-  message.value = '判定中…'
-  try {
-    const { correct, attemptsLeft, ...verdict } = await verifyChallenge(current.value.challengeId, answer)
-    endStar.value = verdict.endStar
-    result.value = correct ? 'right' : 'wrong'
-    if (correct) {
-      phase.value = 'passed'
-      message.value = '正解！'
-    } else if (attemptsLeft === 0) {
-      phase.value = 'restart'
-      message.value = type === 'net' ? '不正解。別の問題でもう一度挑戦しよう。' : '不正解。回答回数の上限に達しました。'
-    } else {
-      phase.value = 'ready'
-      message.value = `不正解。あと${attemptsLeft}回挑戦できます。`
-    }
-  } catch (error) {
-    phase.value = 'restart'
-    message.value = error instanceof ApiError && error.status === 410
-      ? '制限時間を過ぎました。'
-      : '判定結果を取得できませんでした。'
-  }
-}
-
-start()
-</script>
-
 <template>
-  <main>
-    <div class="top">
-      <strong>CAPTCHLM</strong>
-      <div class="progress">
-        <span>1 / 3</span>
-        <i v-for="step in 3" :key="step" aria-hidden="true"></i>
-      </div>
-    </div>
-    <section :class="[result, { playing: current }]">
-      <component
-        v-if="current"
-        :is="views[current.type]"
-        :key="current.challengeId"
-        :data="current.data"
-        :disabled="phase !== 'ready'"
-        :result="result"
-        v-bind="current.type === 'net' ? { endStar } : {}"
-        @answer="verify"
-      />
-      <p role="status">{{ message }}</p>
-      <button v-if="phase === 'restart'" @click="start">やり直す</button>
-    </section>
-  </main>
+  <RouterView v-slot="{ Component }">
+    <Transition name="switch" type="transition" mode="out-in">
+      <component :is="Component" />
+    </Transition>
+  </RouterView>
 </template>
 
 <style>
@@ -161,7 +79,7 @@ strong {
   background: rgb(from var(--brand) r g b / .17);
 }
 
-.progress i:first-of-type {
+.progress i.reached {
   background: var(--brand);
 }
 
@@ -222,6 +140,32 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .switch-enter-active {
+    transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), opacity .25s ease-out;
+  }
+
+  .switch-leave-active {
+    transition: transform .25s ease-in, opacity .25s ease-in;
+  }
+
+  .switch-enter-from {
+    opacity: 0;
+    transform: translateY(40px) scale(.92);
+  }
+
+  .switch-leave-to {
+    opacity: 0;
+    transform: translateY(-24px) scale(.96);
+  }
+
+  .card {
+    transition: height .5s cubic-bezier(.34, 1.56, .64, 1);
+  }
+
+  .progress i {
+    transition: background-color .4s ease-out;
+  }
+
   section.wrong {
     animation: shake .32s ease-in-out;
   }

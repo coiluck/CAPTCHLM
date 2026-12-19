@@ -12,6 +12,10 @@ const challenges: {
   }
 } = { tracing, anamorphosis, net }
 
+// 点群は、ドラッグの手が止まるたびに自動で判定するので多めにする。
+// 展開図は、同じ動きをもう一度見ると押す時刻を先に計算できるので、1回だけ答えられる。
+const attempts: Record<Challenge['type'], number> = { tracing: 3, anamorphosis: 30, net: 1 }
+
 interface State<K extends Challenge['type'] = Challenge['type']> {
   type: K
   solution: Solutions[K]
@@ -28,9 +32,7 @@ export class ChallengeSession extends DurableObject<Env> {
   async issue(type: Challenge['type']) {
     const expiresAt = Date.now() + 5 * 60_000
     const { data, solution } = challenges[type].issue()
-    // 展開図は、同じ動きをもう一度見ると押す時刻を先に計算できるので、1回だけ答えられる。
-    const attemptsLeft = type === 'net' ? 1 : 3
-    const state: State = { type, expiresAt, attemptsLeft, passed: false, solution }
+    const state: State = { type, expiresAt, attemptsLeft: attempts[type], passed: false, solution }
     await this.ctx.storage.setAlarm(expiresAt)
     await this.ctx.storage.put('state', state)
     return { type, expiresAt, data }

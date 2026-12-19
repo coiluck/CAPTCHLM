@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { rotation, type AnamorphosisAnswer, type AnamorphosisData } from '@captchlm/shared'
 
 const props = defineProps<{
@@ -24,11 +24,24 @@ function draw() {
 }
 
 onMounted(draw)
+onUnmounted(() => clearTimeout(timer))
 
 let previous: PointerEvent
+let timer: ReturnType<typeof setTimeout> | undefined
+let waiting = false
+
+// ドラッグの手が止まったら、今の向きを判定に出す。前の判定中なら、終わってから出す。
+function check() {
+  waiting = props.disabled
+  if (!waiting) emit('answer', { ...angles })
+}
+
+watch(() => props.disabled, () => {
+  if (waiting) check()
+})
 
 function start(event: PointerEvent) {
-  if (!props.disabled && event.isPrimary && event.button === 0) {
+  if (!props.result && event.isPrimary && event.button === 0) {
     previous = event
     canvas.value!.setPointerCapture(event.pointerId)
   }
@@ -40,7 +53,7 @@ function clamp(angle: number) {
 
 function drag(event: PointerEvent) {
   const element = canvas.value!
-  if (props.disabled || !event.isPrimary || !element.hasPointerCapture(event.pointerId)) return
+  if (props.result || !event.isPrimary || !element.hasPointerCapture(event.pointerId)) return
   const scale = 110 / element.clientWidth
   const dx = event.clientX - previous.clientX
   const dy = event.clientY - previous.clientY
@@ -48,11 +61,8 @@ function drag(event: PointerEvent) {
   angles.x = clamp(angles.x - scale * dy)
   angles.y = clamp(angles.y + scale * dx)
   draw()
-}
-
-function reset() {
-  Object.assign(angles, props.data.start)
-  draw()
+  clearTimeout(timer)
+  timer = setTimeout(check, 300)
 }
 </script>
 
@@ -61,12 +71,8 @@ function reset() {
   <p>ドラッグして、絵がくっきり見える向きを探そう。</p>
   <canvas
     ref="canvas" width="800" height="800" aria-label="ドラッグで回転する点群"
-    :class="{ disabled }" @pointerdown="start" @pointermove="drag"
+    :class="{ done: result }" @pointerdown="start" @pointermove="drag"
   ></canvas>
-  <div class="actions">
-    <button :disabled="disabled" @click="reset">元に戻す</button>
-    <button class="submit" :disabled="disabled" @click="emit('answer', { ...angles })">回答する</button>
-  </div>
 </template>
 
 <style scoped>
@@ -99,32 +105,7 @@ canvas:active {
   cursor: grabbing;
 }
 
-canvas.disabled {
+canvas.done {
   cursor: default;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-button {
-  padding-inline: clamp(16px, 5vw, 32px);
-}
-
-.submit {
-  background: var(--brand);
-  color: var(--paper);
-}
-
-button:enabled:hover {
-  filter: brightness(.94);
-}
-
-button:disabled {
-  opacity: .55;
 }
 </style>
