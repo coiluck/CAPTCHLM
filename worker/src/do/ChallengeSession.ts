@@ -8,6 +8,8 @@ import { net, type NetSolution } from '../challenges/net'
 import { flashlight, type FlashlightSolution } from '../challenges/flashlight'
 import { fishing, type FishingSolution } from '../challenges/fishing'
 import { weight, type WeightSolution } from '../challenges/weight'
+import { pursuit, type PursuitSolution } from '../challenges/pursuit'
+import { dots, type DotsSolution } from '../challenges/dots'
 
 type Solutions = {
   tracing: number
@@ -16,6 +18,8 @@ type Solutions = {
   flashlight: FlashlightSolution
   fishing: FishingSolution
   weight: WeightSolution
+  pursuit: PursuitSolution
+  dots: DotsSolution
 }
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 const challenges: {
@@ -25,11 +29,11 @@ const challenges: {
     act?(action: unknown, solution: Solutions[K], now: number): DistributiveOmit<ActionResult, 'actionsLeft'> | null
     judge(answer: unknown, solution: Solutions[K]): boolean | null
     /** 回答を締め切ったあとに見せるデータ */
-    reveal?(solution: Solutions[K]): Pick<Verdict, 'endStar' | 'weights'>
+    reveal?(solution: Solutions[K]): Pick<Verdict, 'endStar' | 'weights' | 'outline'>
     /** 操作の人間らしさを測る。judge で形を確かめた回答だけを渡す。 */
     measure(answer: object, solution: Solutions[K], now: number): Signal[] | null
   }
-} = { tracing, anamorphosis, net, flashlight, fishing, weight }
+} = { tracing, anamorphosis, net, flashlight, fishing, weight, pursuit, dots }
 
 export function isChallengeType(value: unknown): value is Challenge['type'] {
   return typeof value === 'string' && Object.hasOwn(challenges, value)
@@ -38,8 +42,9 @@ export function isChallengeType(value: unknown): value is Challenge['type'] {
 // 点群は、ドラッグの手が止まるたびに自動で判定するので多めにする。
 // 展開図は、同じ動きをもう一度見ると押す時刻を先に計算できるので、1回だけ答えられる。
 // 懐中電灯は見えている物を押したときに、重さ当ては箱を台にのせたときにだけ回答になるので、1回で決める。
+// 動くドットは6択なので、当てずっぽうで通らないように1回だけ答えられる。
 const attempts: Record<Challenge['type'], number> = {
-  tracing: 3, anamorphosis: 30, net: 1, flashlight: 1, fishing: 1, weight: 1,
+  tracing: 3, anamorphosis: 30, net: 1, flashlight: 1, fishing: 1, weight: 1, pursuit: 1, dots: 1,
 }
 
 interface State<K extends Challenge['type'] = Challenge['type']> {

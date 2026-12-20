@@ -12,6 +12,8 @@ const titles: Record<Challenge['type'], string> = {
   flashlight: '暗闇から鍵を探そう',
   fishing: '浮きを真ん中にとどめて釣ろう',
   weight: 'いちばん重い箱を台にのせよう',
+  pursuit: '逃げるちょうちょをつかまえよう',
+  dots: '浮かび上がる形はどれ？',
 }
 
 const seconds = (value: number) => `${Math.round(value / 100) / 10}秒`
@@ -40,6 +42,12 @@ const rulers: Record<Signal['name'], {
   },
   boxesLeft: { label: '引いて比べなかった箱', format: value => `${value}個`, range: signalRanges.boxesLeft },
   pullStep: { label: '指が0.1秒に動いた幅（画面の幅に対して）', format: value => `${value}%`, range: signalRanges.pullStep },
+  netStopped: { label: '網が止まっていた割合', format: value => `${value}%`, range: signalRanges.netStopped },
+  netTooClose: {
+    label: 'ちょうちょと網の中心のずれ（網の半径に対して）', format: value => `${value}%`,
+    phrase: value => `平均${value}%（ぴったりすぎる）`,
+  },
+  shapeDelay: { label: '出題から回答まで', format: seconds, range: signalRanges.shapeDelay },
 }
 
 function measure({ name, value }: Signal) {

@@ -1,5 +1,9 @@
+import type { ShapeName } from './dots.ts'
+
 export { rotation } from './rotation.ts'
+export * from './dots.ts'
 export * from './fishing.ts'
+export * from './pursuit.ts'
 
 export interface TracingData {
   /** 720px 高のキャンバス上の各点の Y 座標。先頭と末尾を含む等間隔のフレーム。 */
@@ -91,6 +95,29 @@ export interface FishingAnswer {
   presses: [tick: number, direction: number][]
 }
 
+export interface PursuitData {
+  /** 960×640 のキャンバス上の、ちょうちょの最初の位置 */
+  start: { x: number, y: number }
+  /** ちょうちょが飛ぶ速さ（1秒あたり）と、その速さになる時刻 */
+  turns: { tick: number, vx: number, vy: number }[]
+}
+
+export interface PursuitAnswer {
+  /** 網を動かした時刻と、その後の網の中心 */
+  moves: [tick: number, x: number, y: number][]
+}
+
+export interface DotsData {
+  /** 形のまわりの点が流れる向き（ラジアン） */
+  flow: number
+  /** 点の候補ごとに、逆向きに流れるなら1、そうでなければ0。8個ずつ下の桁から1バイトに詰め、base64 にしたもの。 */
+  reversed: string
+}
+
+export interface DotsAnswer {
+  shape: ShapeName
+}
+
 export interface WeightData {
   /** 960×560 のキャンバス上の、箱の元の場所 */
   homes: { x: number, y: number }[]
@@ -126,6 +153,7 @@ export type Action = FlashlightAction | WeightAction
 export type ActionResult = FlashlightActionResult | WeightActionResult
 export type Answer =
   | TracingAnswer | AnamorphosisAnswer | NetAnswer | FlashlightAnswer | FishingAnswer | WeightAnswer
+  | PursuitAnswer | DotsAnswer
 
 export type Challenge = {
   challengeId: string
@@ -137,6 +165,8 @@ export type Challenge = {
   | { type: 'flashlight', data: FlashlightData }
   | { type: 'fishing', data: FishingData }
   | { type: 'weight', data: WeightData }
+  | { type: 'pursuit', data: PursuitData }
+  | { type: 'dots', data: DotsData }
 )
 
 /** 操作の人間らしさを測った結果。合否には影響しない。 */
@@ -160,12 +190,18 @@ export interface Signal {
     | 'keyDelay'
     /** 釣り：浮きが外側へ引かれ始めてから、反対のボタンを押すまでの時間の平均（ミリ秒） */
     | 'reelDelay'
-    /** 釣り：出題から回答までの時間（ミリ秒）。遊ばずに API を直接呼んだとわかる短さのときだけ、ほかの代わりに返す。 */
+    /** 釣り、マウス追跡、動くドット：出題から回答までの時間（ミリ秒）。遊ばずに API を直接呼んだとわかる短さのときだけ、ほかの代わりに返す。 */
     | 'totalTooShort'
     /** 重さ当て：引いて比べなかった箱の数 */
     | 'boxesLeft'
     /** 重さ当て：箱を引く指が、0.1秒あたりに動いた幅（キャンバスの幅に対する%） */
     | 'pullStep'
+    /** マウス追跡：網が止まっていた割合（%） */
+    | 'netStopped'
+    /** マウス追跡：ちょうちょと網の中心のずれの平均（網の半径に対する%）。小さすぎるときだけ、ほかの代わりに返す。 */
+    | 'netTooClose'
+    /** 動くドット：出題から回答までの時間（ミリ秒） */
+    | 'shapeDelay'
   value: number
   /** AIらしさ（0〜100） */
   ai: number
@@ -182,6 +218,8 @@ export const signalRanges = {
   reelDelay: [800, 1200],
   boxesLeft: [0, 2],
   pullStep: [15, 30],
+  netStopped: [30, 70],
+  shapeDelay: [8000, 20_000],
 } as const satisfies Partial<Record<Signal['name'], [number, number]>>
 
 export interface Verdict {
@@ -193,4 +231,6 @@ export interface Verdict {
   endStar?: number[]
   /** 重さ当てだけ：それぞれの箱の重さ（kg） */
   weights?: number[]
+  /** 動くドットだけ：960×640 のキャンバス上の、正解の形の輪郭 */
+  outline?: [x: number, y: number][]
 }

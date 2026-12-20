@@ -10,16 +10,20 @@ import Net from '../challenges/Net.vue'
 import Flashlight from '../challenges/Flashlight.vue'
 import Fishing from '../challenges/Fishing.vue'
 import Weight from '../challenges/Weight.vue'
+import Pursuit from '../challenges/Pursuit.vue'
+import Dots from '../challenges/Dots.vue'
 import { questionCount, results } from '../results'
 
 const views: Record<Challenge['type'], Component> = {
   tracing: Tracing, anamorphosis: Anamorphosis, net: Net, flashlight: Flashlight, fishing: Fishing, weight: Weight,
+  pursuit: Pursuit, dots: Dots,
 }
 // 課題によって追加で渡すもの
 const extras: Partial<Record<Challenge['type'], () => object>> = {
   net: () => ({ endStar: revealed.value.endStar }),
   flashlight: () => ({ act }),
   weight: () => ({ act, weights: revealed.value.weights }),
+  dots: () => ({ outline: revealed.value.outline }),
 }
 const router = useRouter()
 
@@ -33,7 +37,7 @@ const current = shallowRef<Challenge>()
 const phase = ref<'loading' | 'ready' | 'checking' | 'finished' | 'failed'>('loading')
 const result = ref<'right' | 'wrong'>()
 // 回答を締め切ったあとに見せるデータ
-const revealed = shallowRef<Pick<Verdict, 'endStar' | 'weights'>>({})
+const revealed = shallowRef<Pick<Verdict, 'endStar' | 'weights' | 'outline'>>({})
 const message = ref('')
 
 function show(challenge?: Challenge) {

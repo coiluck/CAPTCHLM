@@ -19,12 +19,12 @@ LLM（特にスクショを見て操作するエージェント）には解き�
 
 | | 課題 | 方式 | 状態 |
 |---|---|---|---|
-| 1 | [動くドット](challenges/moving-dots.md) | C | 未着手 |
+| 1 | [動くドット](challenges/moving-dots.md) | C | 実装済み |
 | 2 | [点群アナモルフォーシス](challenges/anamorphosis.md) | C | 実装済み |
 | 3 | [線たどり](challenges/tracing.md) | C | 実装済み |
 | 4 | [展開図](challenges/net.md) | C | 実装済み |
 | 5 | [影のマッチング](challenges/shadow.md) | A | 未着手 |
-| 6 | [マウス追跡](challenges/pursuit.md) | C | 未着手 |
+| 6 | [マウス追跡](challenges/pursuit.md) | C | 実装済み |
 | 7 | [暗闇と懐中電灯](challenges/flashlight.md) | B | 実装済み |
 | 8 | [音ゲー](challenges/rhythm.md) | C | 未着手 |
 | 9 | [釣り](challenges/fishing.md) | C | 実装済み |
