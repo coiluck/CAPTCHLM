@@ -10,6 +10,8 @@ const titles: Record<Challenge['type'], string> = {
   anamorphosis: '画像を完成させよう',
   net: '★が上に来たらタップ！',
   flashlight: '暗闇から鍵を探そう',
+  fishing: '浮きを真ん中にとどめて釣ろう',
+  weight: 'いちばん重い箱を台にのせよう',
 }
 
 const seconds = (value: number) => `${Math.round(value / 100) / 10}秒`
@@ -32,6 +34,12 @@ const rulers: Record<Signal['name'], {
   tapSpread: { label: '押すまでの時間のばらつき', format: seconds, phrase: () => '毎回ほぼ同じ' },
   lightStopped: { label: '光が止まっていた割合', format: value => `${value}%`, range: signalRanges.lightStopped },
   keyDelay: { label: '鍵を照らしてから押すまで', format: seconds, range: signalRanges.keyDelay },
+  reelDelay: { label: '外へ引かれてから反対のボタンを押すまで', format: seconds, range: signalRanges.reelDelay },
+  totalTooShort: {
+    label: '出題から回答まで', format: seconds, phrase: value => `${seconds(value)}（遊ぶより早い）`,
+  },
+  boxesLeft: { label: '引いて比べなかった箱', format: value => `${value}個`, range: signalRanges.boxesLeft },
+  pullStep: { label: '指が0.1秒に動いた幅（画面の幅に対して）', format: value => `${value}%`, range: signalRanges.pullStep },
 }
 
 function measure({ name, value }: Signal) {

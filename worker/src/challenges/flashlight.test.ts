@@ -30,7 +30,7 @@ describe('flashlight.act', () => {
   it('光の中のマスだけを返し、位置を変えても同じ場所のマスは変わらない', () => {
     const { solution } = problems[0]
     const spots = Array.from({ length: 17 * 14 }, (_, i) => ({ x: i % 17 * 50, y: Math.floor(i / 17) * 50 }))
-    const results = spots.map(spot => flashlight.act(spot, solution, 0)!.cells)
+    const results = spots.map(spot => flashlight.act(spot, { ...solution, log: [] }, 0)!.cells)
     const all = new Set(results.flat())
     results.forEach((cells, i) => {
       const inLight = [...all].filter(cell => {
@@ -55,10 +55,10 @@ describe('flashlight.act', () => {
   it('最初はどこでも照らせて、その後は経過時間で動ける分だけ進む', () => {
     const { items } = problems[0].solution
     expect(flashlight.act({ x: 700, y: 600 }, { items, log: [] }, 0)!.light).toEqual({ x: 700, y: 600 })
-    const from = { items, log: [{ x: 100, y: 100, at: 1000 }] }
-    expect(flashlight.act({ x: 500, y: 400 }, from, 1000)!.light).toEqual({ x: 100, y: 100 })
-    expect(flashlight.act({ x: 500, y: 400 }, from, 1100)!.light).toEqual({ x: 220, y: 190 })
-    expect(flashlight.act({ x: 500, y: 400 }, from, 2000)!.light).toEqual({ x: 500, y: 400 })
+    const from = () => ({ items, log: [{ x: 100, y: 100, at: 1000 }] })
+    expect(flashlight.act({ x: 500, y: 400 }, from(), 1000)!.light).toEqual({ x: 100, y: 100 })
+    expect(flashlight.act({ x: 500, y: 400 }, from(), 1100)!.light).toEqual({ x: 220, y: 190 })
+    expect(flashlight.act({ x: 500, y: 400 }, from(), 2000)!.light).toEqual({ x: 500, y: 400 })
   })
 })
 

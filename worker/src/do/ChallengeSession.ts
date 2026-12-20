@@ -1,31 +1,46 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  actionLimit, type AnamorphosisAngles, type Challenge, type FlashlightActionResult, type Signal, type Verdict,
+  actionLimit, type ActionResult, type AnamorphosisAngles, type Challenge, type Signal, type Verdict,
 } from '@captchlm/shared'
 import { tracing } from '../challenges/tracing'
 import { anamorphosis } from '../challenges/anamorphosis'
 import { net, type NetSolution } from '../challenges/net'
 import { flashlight, type FlashlightSolution } from '../challenges/flashlight'
+import { fishing, type FishingSolution } from '../challenges/fishing'
+import { weight, type WeightSolution } from '../challenges/weight'
 
 type Solutions = {
   tracing: number
   anamorphosis: AnamorphosisAngles
   net: NetSolution
   flashlight: FlashlightSolution
+  fishing: FishingSolution
+  weight: WeightSolution
 }
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 const challenges: {
   [K in Challenge['type']]: {
     issue(): { data: Extract<Challenge, { type: K }>['data'], solution: Solutions[K] }
+    /** 操作に応じて見せてよいデータを返し、操作を solution に記録する。 */
+    act?(action: unknown, solution: Solutions[K], now: number): DistributiveOmit<ActionResult, 'actionsLeft'> | null
     judge(answer: unknown, solution: Solutions[K]): boolean | null
+    /** 回答を締め切ったあとに見せるデータ */
+    reveal?(solution: Solutions[K]): Pick<Verdict, 'endStar' | 'weights'>
     /** 操作の人間らしさを測る。judge で形を確かめた回答だけを渡す。 */
     measure(answer: object, solution: Solutions[K], now: number): Signal[] | null
   }
-} = { tracing, anamorphosis, net, flashlight }
+} = { tracing, anamorphosis, net, flashlight, fishing, weight }
+
+export function isChallengeType(value: unknown): value is Challenge['type'] {
+  return typeof value === 'string' && Object.hasOwn(challenges, value)
+}
 
 // 点群は、ドラッグの手が止まるたびに自動で判定するので多めにする。
 // 展開図は、同じ動きをもう一度見ると押す時刻を先に計算できるので、1回だけ答えられる。
-// 懐中電灯は、見えている物を押したときにだけ回答になるので、1回で決める。
-const attempts: Record<Challenge['type'], number> = { tracing: 3, anamorphosis: 30, net: 1, flashlight: 1 }
+// 懐中電灯は見えている物を押したときに、重さ当ては箱を台にのせたときにだけ回答になるので、1回で決める。
+const attempts: Record<Challenge['type'], number> = {
+  tracing: 3, anamorphosis: 30, net: 1, flashlight: 1, fishing: 1, weight: 1,
+}
 
 interface State<K extends Challenge['type'] = Challenge['type']> {
   type: K
@@ -40,6 +55,14 @@ function judge<K extends Challenge['type']>(answer: unknown, { type, solution }:
   const correct = challenges[type].judge(answer, solution)
   const signals = correct === null ? null : challenges[type].measure(answer as object, solution, Date.now())
   return correct === null || !signals ? null : { correct, signals }
+}
+
+function act<K extends Challenge['type']>(action: unknown, { type, solution }: State<K>) {
+  return challenges[type].act?.(action, solution, Date.now())
+}
+
+function reveal<K extends Challenge['type']>({ type, solution }: State<K>) {
+  return challenges[type].reveal?.(solution)
 }
 
 export class ChallengeSession extends DurableObject<Env> {
@@ -59,17 +82,13 @@ export class ChallengeSession extends DurableObject<Env> {
       const state = await storage.get<State>('state')
       if (!state || Date.now() >= state.expiresAt) return 'expired'
       if (state.passed || !state.attemptsLeft || !state.actionsLeft) return 'closed'
-      if (state.type !== 'flashlight') return 'invalid'
 
-      const { solution } = state as State<'flashlight'>
-      const now = Date.now()
-      const result = flashlight.act(action, solution, now)
+      const result = act(action, state)
       if (!result) return 'invalid'
 
-      solution.log.push({ ...result.light, at: now })
       state.actionsLeft--
       await storage.put('state', state)
-      return { ...result, actionsLeft: state.actionsLeft } satisfies FlashlightActionResult
+      return { ...result, actionsLeft: state.actionsLeft } satisfies ActionResult
     })
   }
 
@@ -85,9 +104,8 @@ export class ChallengeSession extends DurableObject<Env> {
       state.attemptsLeft--
       state.passed = judged.correct
       await storage.put('state', state)
-      const { solution } = state
-      const endStar = typeof solution === 'object' && 'tops' in solution ? solution.endStar : undefined
-      return { ...judged, attemptsLeft: state.attemptsLeft, endStar } satisfies Verdict
+      const closed = state.passed || !state.attemptsLeft
+      return { ...judged, attemptsLeft: state.attemptsLeft, ...closed && reveal(state) } satisfies Verdict
     })
   }
 

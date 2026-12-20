@@ -1,4 +1,5 @@
 export { rotation } from './rotation.ts'
+export * from './fishing.ts'
 
 export interface TracingData {
   /** 720px 高のキャンバス上の各点の Y 座標。先頭と末尾を含む等間隔のフレーム。 */
@@ -80,10 +81,51 @@ export interface FlashlightAnswer {
   y: number
 }
 
+export interface FishingData {
+  /** 魚が引く速さ（負なら左）と、その速さになる時刻 */
+  pulls: { tick: number, force: number }[]
+}
+
+export interface FishingAnswer {
+  /** ボタンを押したり離したりした時刻と、その後の向き（-1: 左、0: 押していない、1: 右） */
+  presses: [tick: number, direction: number][]
+}
+
+export interface WeightData {
+  /** 960×560 のキャンバス上の、箱の元の場所 */
+  homes: { x: number, y: number }[]
+  /** 台にのせたときの箱の位置 */
+  tray: { x: number, y: number }
+}
+
+/** 引いている箱の番号と、指の位置 */
+export interface WeightAction {
+  box: number
+  x: number
+  y: number
+  /** 箱を離したか */
+  release: boolean
+}
+
+export interface WeightActionResult {
+  /** 箱の位置 */
+  x: number
+  y: number
+  actionsLeft: number
+}
+
+/** 台にのせた箱の番号。時間切れなら null。 */
+export interface WeightAnswer {
+  box: number | null
+}
+
 /** 1問で操作を送れる回数 */
 export const actionLimit = 200
 
-export type Answer = TracingAnswer | AnamorphosisAnswer | NetAnswer | FlashlightAnswer
+export type Action = FlashlightAction | WeightAction
+export type ActionResult = FlashlightActionResult | WeightActionResult
+export type Answer =
+  | TracingAnswer | AnamorphosisAnswer | NetAnswer | FlashlightAnswer | FishingAnswer | WeightAnswer
 
 export type Challenge = {
   challengeId: string
@@ -93,6 +135,8 @@ export type Challenge = {
   | { type: 'anamorphosis', data: AnamorphosisData }
   | { type: 'net', data: NetData }
   | { type: 'flashlight', data: FlashlightData }
+  | { type: 'fishing', data: FishingData }
+  | { type: 'weight', data: WeightData }
 )
 
 /** 操作の人間らしさを測った結果。合否には影響しない。 */
@@ -114,6 +158,14 @@ export interface Signal {
     | 'lightStopped'
     /** 懐中電灯：鍵が光に入ってから押すまでの時間（ミリ秒） */
     | 'keyDelay'
+    /** 釣り：浮きが外側へ引かれ始めてから、反対のボタンを押すまでの時間の平均（ミリ秒） */
+    | 'reelDelay'
+    /** 釣り：出題から回答までの時間（ミリ秒）。遊ばずに API を直接呼んだとわかる短さのときだけ、ほかの代わりに返す。 */
+    | 'totalTooShort'
+    /** 重さ当て：引いて比べなかった箱の数 */
+    | 'boxesLeft'
+    /** 重さ当て：箱を引く指が、0.1秒あたりに動いた幅（キャンバスの幅に対する%） */
+    | 'pullStep'
   value: number
   /** AIらしさ（0〜100） */
   ai: number
@@ -127,6 +179,9 @@ export const signalRanges = {
   tapDelay: [700, 1000],
   lightStopped: [30, 70],
   keyDelay: [2000, 4000],
+  reelDelay: [800, 1200],
+  boxesLeft: [0, 2],
+  pullStep: [15, 30],
 } as const satisfies Partial<Record<Signal['name'], [number, number]>>
 
 export interface Verdict {
@@ -136,4 +191,6 @@ export interface Verdict {
   signals: Signal[]
   /** 展開図だけ：再生が終わったときの★の輪郭。見えない面にあるときはない。 */
   endStar?: number[]
+  /** 重さ当てだけ：それぞれの箱の重さ（kg） */
+  weights?: number[]
 }

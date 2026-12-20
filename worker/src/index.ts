@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { isChallengeType } from './do/ChallengeSession'
 
 export { ChallengeSession } from './do/ChallengeSession'
 
@@ -6,9 +7,7 @@ const app = new Hono<{ Bindings: Env }>()
 
 app.post('/api/challenges', async c => {
   const body = await c.req.json().catch(() => null)
-  if (!body || typeof body !== 'object' || !('type' in body)
-    || (body.type !== 'tracing' && body.type !== 'anamorphosis' && body.type !== 'net'
-      && body.type !== 'flashlight')) {
+  if (!body || typeof body !== 'object' || !('type' in body) || !isChallengeType(body.type)) {
     return c.json({ error: 'invalid' }, 400)
   }
 

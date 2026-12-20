@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { ref, shallowRef, type Component } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Answer, Challenge, FlashlightAction } from '@captchlm/shared'
+import type { Action, Answer, Challenge, Verdict } from '@captchlm/shared'
 import { actChallenge, issueChallenge, verifyChallenge } from '../api/challenges'
 import { ApiError } from '../api/client'
 import Tracing from '../challenges/Tracing.vue'
 import Anamorphosis from '../challenges/Anamorphosis.vue'
 import Net from '../challenges/Net.vue'
 import Flashlight from '../challenges/Flashlight.vue'
+import Fishing from '../challenges/Fishing.vue'
+import Weight from '../challenges/Weight.vue'
 import { questionCount, results } from '../results'
 
 const views: Record<Challenge['type'], Component> = {
-  tracing: Tracing, anamorphosis: Anamorphosis, net: Net, flashlight: Flashlight,
+  tracing: Tracing, anamorphosis: Anamorphosis, net: Net, flashlight: Flashlight, fishing: Fishing, weight: Weight,
+}
+// 課題によって追加で渡すもの
+const extras: Partial<Record<Challenge['type'], () => object>> = {
+  net: () => ({ endStar: revealed.value.endStar }),
+  flashlight: () => ({ act }),
+  weight: () => ({ act, weights: revealed.value.weights }),
 }
 const router = useRouter()
 
@@ -24,12 +32,13 @@ const index = ref(0)
 const current = shallowRef<Challenge>()
 const phase = ref<'loading' | 'ready' | 'checking' | 'finished' | 'failed'>('loading')
 const result = ref<'right' | 'wrong'>()
-const endStar = shallowRef<number[]>()
+// 回答を締め切ったあとに見せるデータ
+const revealed = shallowRef<Pick<Verdict, 'endStar' | 'weights'>>({})
 const message = ref('')
 
 function show(challenge?: Challenge) {
   result.value = undefined
-  endStar.value = undefined
+  revealed.value = {}
   current.value = challenge
   phase.value = challenge ? 'ready' : 'failed'
   message.value = challenge ? '' : '問題を取得できませんでした。'
@@ -51,7 +60,7 @@ function fail(error: unknown, fallback: string) {
   message.value = error instanceof ApiError && error.status === 410 ? '制限時間を過ぎました' : fallback
 }
 
-async function act(action: FlashlightAction) {
+async function act(action: Action) {
   const challenge = current.value!
   try {
     return await actChallenge(challenge.challengeId, action)
@@ -70,8 +79,8 @@ async function verify(answer: Answer) {
   phase.value = 'checking'
   if (!quiet) message.value = '判定中…'
   try {
-    const { correct, attemptsLeft, signals, ...verdict } = await verifyChallenge(challengeId, answer)
-    endStar.value = verdict.endStar
+    const { correct, attemptsLeft, signals, ...rest } = await verifyChallenge(challengeId, answer)
+    revealed.value = rest
     if (correct || attemptsLeft === 0) {
       results.push({ type, passed: correct, signals })
       result.value = correct ? 'right' : 'wrong'
@@ -133,7 +142,7 @@ start()
             :data="current.data"
             :disabled="phase !== 'ready'"
             :result="result"
-            v-bind="current.type === 'net' ? { endStar } : current.type === 'flashlight' ? { act } : {}"
+            v-bind="extras[current.type]?.()"
             @answer="verify"
           />
           <p role="status">{{ message }}</p>

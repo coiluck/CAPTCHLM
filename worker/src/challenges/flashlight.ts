@@ -144,6 +144,7 @@ export const flashlight = {
         }
       }
     }
+    log.push({ ...light, at: now })
     return { light, cells: litCells(light, items) }
   },
   judge(answer: unknown, { items }: FlashlightSolution) {

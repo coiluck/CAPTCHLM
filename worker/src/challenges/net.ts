@@ -226,6 +226,9 @@ export const net = {
     }
     return counts.every((count, i) => count === Number(tops[i]))
   },
+  reveal({ endStar }: NetSolution) {
+    return { endStar }
+  },
   // ★が上に来るたびに、次に上に来るまでの最初のタップが、どれだけ遅れたかを測る。
   measure(answer: object, { tops }: NetSolution): Signal[] {
     const { taps } = answer as NetAnswer
