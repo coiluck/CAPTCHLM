@@ -1,8 +1,9 @@
-import { rotation, type AnamorphosisAnswer, type AnamorphosisData, type Point } from '@captchlm/shared'
+import { rotation, type AnamorphosisAngles, type AnamorphosisData, type Point, type Signal } from '@captchlm/shared'
+import { grade, isAmount, median } from './signals'
 
 declare const PHOTO_RGB: string[]
 
-function randomAngles(): AnamorphosisAnswer {
+function randomAngles(): AnamorphosisAngles {
   const angle = () => Math.random() * 90 - 45
   return { x: angle(), y: angle() }
 }
@@ -52,11 +53,26 @@ function shuffle(points: Point[], colors: number[]) {
 
 export const anamorphosis = {
   issue,
-  judge(answer: unknown, solution: AnamorphosisAnswer) {
+  judge(answer: unknown, solution: AnamorphosisAngles) {
     if (!answer || typeof answer !== 'object' || !('x' in answer && 'y' in answer)) return null
     const { x, y } = answer
     if (typeof x !== 'number' || typeof y !== 'number') return null
     if (![x, y].every(a => Number.isFinite(a) && Math.abs(a) <= 90)) return null
     return Math.abs(x - solution.x) <= 3 && Math.abs(y - solution.y) <= 3
+  },
+  measure(answer: object): Signal[] | null {
+    if (!('moves' in answer && 'degrees' in answer && 'pauses' in answer)) return null
+    const { moves, degrees, pauses } = answer
+    if (!isAmount(moves) || !moves || !isAmount(degrees)) return null
+    if (!Array.isArray(pauses) || !pauses.every(isAmount)) return null
+
+    const step = Math.round(degrees / moves * 10) / 10
+    const signals: Signal[] = [{ name: 'dragStep', value: step, ai: grade('dragStep', step) }]
+    // 1回のドラッグで合わせたときは、間を測れない。
+    if (pauses.length) {
+      const pause = Math.round(median(pauses))
+      signals.push({ name: 'dragPause', value: pause, ai: grade('dragPause', pause) })
+    }
+    return signals
   },
 }

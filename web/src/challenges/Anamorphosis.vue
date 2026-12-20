@@ -29,11 +29,16 @@ onUnmounted(() => clearTimeout(timer))
 let previous: PointerEvent
 let timer: ReturnType<typeof setTimeout> | undefined
 let waiting = false
+// 人間らしさを測るための、これまでのドラッグの記録
+let moves = 0
+let degrees = 0
+const pauses: number[] = []
+let releasedAt: number | undefined
 
 // ドラッグの手が止まったら、今の向きを判定に出す。前の判定中なら、終わってから出す。
 function check() {
   waiting = props.disabled
-  if (!waiting) emit('answer', { ...angles })
+  if (!waiting) emit('answer', { ...angles, moves, degrees, pauses })
 }
 
 watch(() => props.disabled, () => {
@@ -44,7 +49,12 @@ function start(event: PointerEvent) {
   if (!props.result && event.isPrimary && event.button === 0) {
     previous = event
     canvas.value!.setPointerCapture(event.pointerId)
+    if (releasedAt !== undefined) pauses.push(event.timeStamp - releasedAt)
   }
+}
+
+function release(event: PointerEvent) {
+  releasedAt = event.timeStamp
 }
 
 function clamp(angle: number) {
@@ -58,6 +68,8 @@ function drag(event: PointerEvent) {
   const dx = event.clientX - previous.clientX
   const dy = event.clientY - previous.clientY
   previous = event
+  moves++
+  degrees += scale * Math.hypot(dx, dy)
   angles.x = clamp(angles.x - scale * dy)
   angles.y = clamp(angles.y + scale * dx)
   draw()
@@ -71,7 +83,7 @@ function drag(event: PointerEvent) {
   <p>ドラッグして、絵がくっきり見える向きを探そう。</p>
   <canvas
     ref="canvas" width="800" height="800" aria-label="ドラッグで回転する点群"
-    :class="{ done: result }" @pointerdown="start" @pointermove="drag"
+    :class="{ done: result }" @pointerdown="start" @pointermove="drag" @lostpointercapture="release"
   ></canvas>
 </template>
 

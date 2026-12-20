@@ -202,3 +202,25 @@ describe('net.judge', () => {
     expect(net.judge(answer, solution)).toBeNull()
   })
 })
+
+describe('net.measure', () => {
+  const tops = [true, false, true, false, true, false]
+  // 3回の「上に来た」時刻から、それぞれ指定した時間だけ遅れて押す。
+  const measure = (...delays: (number | null)[]) => net.measure({
+    taps: delays.flatMap((delay, i) => delay === null ? [] : [turnStart(i * 2) + 325 + delay]),
+  }, { tops })
+
+  it('★が上に来てから押すまでの平均の遅れを測る', () => {
+    expect(measure(200, 300, 400)).toEqual([{ name: 'tapDelay', value: 300, ai: 0 }])
+    expect(measure(1300, 1200, 1100)).toEqual([{ name: 'tapDelay', value: 1200, ai: 100 }])
+  })
+
+  it('押せなかった回は、AIらしいとみなす', () => {
+    expect(measure(300, null, 310)).toEqual([{ name: 'tapMissed', value: 1, ai: 33 }])
+    expect(measure(null, null, null)).toEqual([{ name: 'tapMissed', value: 3, ai: 100 }])
+  })
+
+  it('遅れがそろいすぎていれば、AIらしいとみなす', () => {
+    expect(measure(300, 301, 300)).toEqual([{ name: 'tapSpread', value: 1, ai: 100 }])
+  })
+})

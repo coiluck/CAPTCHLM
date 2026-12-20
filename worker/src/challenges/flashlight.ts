@@ -1,4 +1,5 @@
-import type { FlashlightAction, FlashlightData } from '@captchlm/shared'
+import type { FlashlightAction, FlashlightData, Signal } from '@captchlm/shared'
+import { grade } from './signals'
 
 const width = 800
 const height = 640
@@ -11,6 +12,8 @@ const itemCount = 12
 const itemRadius = 42
 // 正解にする、鍵の中心からの距離。物どうしはこの2倍以上離すので、隣の物を押しても正解にはならない。
 const hitRadius = 57
+// 光が動いていれば約0.1秒ごとに届く操作が、これより長く途切れたら、止まっていたとみなす。
+const stopMs = 700
 
 function arc(x: number, radiusX: number, radiusY: number, from: number, to: number) {
   const steps = Math.ceil(Math.abs(to - from) / 15)
@@ -59,8 +62,8 @@ export interface Item {
 
 export interface FlashlightSolution {
   items: Item[]
-  /** 最後に光が当たっていた位置と時刻 */
-  light?: FlashlightAction & { at: number }
+  /** 光が当たった位置と時刻の記録 */
+  log: (FlashlightAction & { at: number })[]
 }
 
 // 点が物の上にあるか。輪郭を横切る回数が奇数なら内側なので、重なった輪郭は穴になる。
@@ -102,6 +105,10 @@ function litCells(light: FlashlightAction, items: Item[]) {
   return cells
 }
 
+function findKey(items: Item[]) {
+  return items.find(item => item.kind === 'key')!
+}
+
 function readPoint(value: unknown) {
   if (!value || typeof value !== 'object' || !('x' in value) || !('y' in value)) return null
   const { x, y } = value
@@ -119,13 +126,14 @@ export const flashlight = {
       const kind = items.length === keyIndex ? 'key' : decoys[Math.floor(Math.random() * decoys.length)]
       items.push({ kind, x, y, angle: Math.random() * Math.PI * 2 })
     }
-    return { data: { radius: lightRadius } satisfies FlashlightData, solution: { items } as FlashlightSolution }
+    return { data: { radius: lightRadius } satisfies FlashlightData, solution: { items, log: [] } as FlashlightSolution }
   },
   // 光を向けたい位置へ、前回からの経過時間で動ける分だけ近づける。最初はどこでも照らせる。
-  act(action: unknown, { items, light: last }: FlashlightSolution, now: number) {
+  act(action: unknown, { items, log }: FlashlightSolution, now: number) {
     const target = readPoint(action)
     if (!target) return null
     let light = target
+    const last = log.at(-1)
     if (last) {
       const distance = Math.hypot(target.x - last.x, target.y - last.y)
       const reach = lightSpeed * (now - last.at)
@@ -140,7 +148,30 @@ export const flashlight = {
   },
   judge(answer: unknown, { items }: FlashlightSolution) {
     const point = readPoint(answer)
-    const key = items.find(item => item.kind === 'key')!
+    const key = findKey(items)
     return point && Math.hypot(key.x - point.x, key.y - point.y) < hitRadius
+  },
+  measure(_: object, { items, log }: FlashlightSolution, now: number): Signal[] {
+    if (!log.length) return []
+    const key = findKey(items)
+    // 押したときまで鍵を照らし続けていたなら、照らし始めた時点までを、探していた時間とする。
+    const found = log.findLastIndex(light => Math.hypot(key.x - light.x, key.y - light.y) >= lightRadius) + 1
+    const foundAt = log[found]?.at
+    const searchEnd = foundAt ?? now
+
+    const signals: Signal[] = []
+    const searchMs = searchEnd - log[0].at
+    // すぐに見つかったときは、動かし方を判断できない。
+    if (searchMs >= 1000) {
+      const times = [...log.slice(0, found).map(light => light.at), searchEnd]
+      const gaps = times.slice(1).map((at, i) => at - times[i])
+      const stoppedMs = gaps.filter(gap => gap > stopMs).reduce((total, gap) => total + gap, 0)
+      const percent = Math.round(stoppedMs / searchMs * 100)
+      signals.push({ name: 'lightStopped', value: percent, ai: grade('lightStopped', percent) })
+    }
+    if (foundAt !== undefined) {
+      signals.push({ name: 'keyDelay', value: now - foundAt, ai: grade('keyDelay', now - foundAt) })
+    }
+    return signals
   },
 }

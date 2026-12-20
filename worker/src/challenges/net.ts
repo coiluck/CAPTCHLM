@@ -1,8 +1,9 @@
-import type { NetData } from '@captchlm/shared'
+import type { NetAnswer, NetData, Signal } from '@captchlm/shared'
 import {
   directions, foldNet, identity, multiply, normal, transform, turnMatrix, viewMatrix,
   type Direction, type Face, type Matrix, type Placed, type Turn,
 } from './netGeometry'
+import { grade } from './signals'
 
 const turnCount = 6
 // 各場面の長さ（ms）
@@ -224,5 +225,24 @@ export const net = {
       counts[index]++
     }
     return counts.every((count, i) => count === Number(tops[i]))
+  },
+  // ★が上に来るたびに、次に上に来るまでの最初のタップが、どれだけ遅れたかを測る。
+  measure(answer: object, { tops }: NetSolution): Signal[] {
+    const { taps } = answer as NetAnswer
+    const times = tops.flatMap((isTop, i) => isTop ? [turnStart(i) + time.turn / 2] : [])
+    const delays = times.map((from, i) => {
+      const tap = taps.find(tap => tap >= from - lead && tap < (times[i + 1] ?? Infinity) - lead)
+      return tap === undefined ? null : tap - from
+    })
+    const tapped = delays.filter(delay => delay !== null)
+    const missed = delays.length - tapped.length
+    // 人間なら、毎回の遅れが数ミリ秒までそろうことはほとんどない。
+    const spread = Math.max(...tapped) - Math.min(...tapped)
+    if (tapped.length > 1 && spread < 3) return [{ name: 'tapSpread', value: spread, ai: 100 }]
+
+    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+    const ai = Math.round((sum(tapped.map(delay => grade('tapDelay', delay))) + missed * 100) / delays.length)
+    if (missed) return [{ name: 'tapMissed', value: missed, ai }]
+    return [{ name: 'tapDelay', value: Math.round(sum(tapped) / tapped.length), ai }]
   },
 }

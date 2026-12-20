@@ -52,3 +52,29 @@ describe('anamorphosis', () => {
     expect(anamorphosis.judge({ choice: 1 }, solution)).toBeNull()
   })
 })
+
+describe('anamorphosis.measure', () => {
+  it('絵の動きの細かさと、ドラッグの間を測る', () => {
+    expect(anamorphosis.measure({ moves: 60, degrees: 90, pauses: [400, 9000, 600] })).toEqual([
+      { name: 'dragStep', value: 1.5, ai: 0 },
+      { name: 'dragPause', value: 600, ai: 0 },
+    ])
+    expect(anamorphosis.measure({ moves: 3, degrees: 60, pauses: [5000, 7000] })).toEqual([
+      { name: 'dragStep', value: 20, ai: 100 },
+      { name: 'dragPause', value: 6000, ai: 100 },
+    ])
+  })
+
+  it('1回のドラッグで合わせたときは、間を測らない', () => {
+    expect(anamorphosis.measure({ moves: 60, degrees: 90, pauses: [] })).toHaveLength(1)
+  })
+
+  it.each([
+    [{}],
+    [{ moves: 0, degrees: 0, pauses: [] }],
+    [{ moves: 1, degrees: -1, pauses: [] }],
+    [{ moves: 1, degrees: 1, pauses: ['1'] }],
+  ])('%j なら不正な入力として null', answer => {
+    expect(anamorphosis.measure(answer)).toBeNull()
+  })
+})

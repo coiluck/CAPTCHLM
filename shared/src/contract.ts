@@ -10,6 +10,8 @@ export interface TracingData {
 
 export interface TracingAnswer {
   choice: number
+  /** 最後の再生が終わってから、最初に回答するまでの時間 */
+  delayMs: number
 }
 
 export type Point = [number, number, number]
@@ -18,13 +20,22 @@ export interface AnamorphosisData {
   points: Point[]
   colors: number[]
   /** 最初に表示する向き */
-  start: AnamorphosisAnswer
+  start: AnamorphosisAngles
 }
 
 /** 各軸の回転角（度） */
-export interface AnamorphosisAnswer {
+export interface AnamorphosisAngles {
   x: number
   y: number
+}
+
+export interface AnamorphosisAnswer extends AnamorphosisAngles {
+  /** これまでのドラッグで絵が動いた回数 */
+  moves: number
+  /** これまでのドラッグで回した角度の合計（度） */
+  degrees: number
+  /** 手を離してから次のドラッグを始めるまでの時間（ミリ秒） */
+  pauses: number[]
 }
 
 export interface NetData {
@@ -84,9 +95,45 @@ export type Challenge = {
   | { type: 'flashlight', data: FlashlightData }
 )
 
+/** 操作の人間らしさを測った結果。合否には影響しない。 */
+export interface Signal {
+  name:
+    /** 線たどり：再生が終わってから回答するまでの時間（ミリ秒） */
+    | 'answerDelay'
+    /** 点群：絵が1回動くごとに回った角度（度） */
+    | 'dragStep'
+    /** 点群：手を離してから次のドラッグを始めるまでの時間（ミリ秒） */
+    | 'dragPause'
+    /** 展開図：★が上に来てから押すまでの時間の平均（ミリ秒） */
+    | 'tapDelay'
+    /** 展開図：★が上に来たのに押せなかった回数。押せなかったときだけ、tapDelay の代わりに返す。 */
+    | 'tapMissed'
+    /** 展開図：押すまでの時間のばらつき（ミリ秒）。そろいすぎているときだけ、ほかの代わりに返す。 */
+    | 'tapSpread'
+    /** 懐中電灯：探しているあいだ、光が止まっていた割合（%） */
+    | 'lightStopped'
+    /** 懐中電灯：鍵が光に入ってから押すまでの時間（ミリ秒） */
+    | 'keyDelay'
+  value: number
+  /** AIらしさ（0〜100） */
+  ai: number
+}
+
+/** 指標ごとの境目。1つ目まではAIらしさ0、2つ目からは100。 */
+export const signalRanges = {
+  answerDelay: [3000, 6000],
+  dragStep: [4, 10],
+  dragPause: [1000, 4000],
+  tapDelay: [700, 1000],
+  lightStopped: [30, 70],
+  keyDelay: [2000, 4000],
+} as const satisfies Partial<Record<Signal['name'], [number, number]>>
+
 export interface Verdict {
   correct: boolean
   attemptsLeft: number
+  /** 測れる操作がなければ空 */
+  signals: Signal[]
   /** 展開図だけ：再生が終わったときの★の輪郭。見えない面にあるときはない。 */
   endStar?: number[]
 }

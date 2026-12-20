@@ -110,3 +110,14 @@ describe('tracing.judge', () => {
     expect(tracing.judge(answer, 3)).toBeNull()
   })
 })
+
+describe('tracing.measure', () => {
+  it('再生が終わってから回答するまでの時間を測る', () => {
+    const ai = (delayMs: number) => tracing.measure({ choice: 1, delayMs })![0].ai
+    expect([0, 3000, 4500, 6000, 60_000].map(ai)).toEqual([0, 0, 50, 100, 100])
+  })
+
+  it.each([[{}], [{ delayMs: '1' }], [{ delayMs: -1 }]])('%j なら不正な入力として null', answer => {
+    expect(tracing.measure(answer)).toBeNull()
+  })
+})

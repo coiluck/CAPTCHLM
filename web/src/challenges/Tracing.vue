@@ -14,6 +14,8 @@ const canvas = ref<HTMLCanvasElement>()
 const playing = ref(false)
 const plays = ref(0)
 let frameId = 0
+let endedAt = 0
+let delayMs: number | undefined
 
 function draw(progress: number) {
   const element = canvas.value!
@@ -43,7 +45,10 @@ function play() {
     const progress = Math.min(1, (now - startTime) / props.data.durationMs)
     draw(progress)
     if (progress < 1) frameId = requestAnimationFrame(frame)
-    else playing.value = false
+    else {
+      playing.value = false
+      endedAt = performance.now()
+    }
   }
   frameId = requestAnimationFrame(frame)
 }
@@ -53,7 +58,9 @@ onUnmounted(() => cancelAnimationFrame(frameId))
 
 function answer(choice: number) {
   selected.value = choice
-  emit('answer', { choice })
+  // 2回目からは不正解を見て考え直しているので、最初の回答だけを測る。
+  delayMs ??= performance.now() - endedAt
+  emit('answer', { choice, delayMs })
 }
 </script>
 

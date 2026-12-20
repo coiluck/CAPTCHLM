@@ -1,4 +1,5 @@
-import type { TracingData } from '@captchlm/shared'
+import type { Signal, TracingData } from '@captchlm/shared'
+import { grade, isAmount } from './signals'
 
 const choices = [1, 2, 3, 4, 5]
 const stepCount = 6
@@ -63,5 +64,10 @@ export const tracing = {
     const { choice } = answer
     if (typeof choice !== 'number' || !choices.includes(choice)) return null
     return choice === solution
+  },
+  // 再生が終われば行き先は決まっているので、見ていた人はすぐに答えられる。
+  measure(answer: object): Signal[] | null {
+    if (!('delayMs' in answer) || !isAmount(answer.delayMs)) return null
+    return [{ name: 'answerDelay', value: Math.round(answer.delayMs), ai: grade('answerDelay', answer.delayMs) }]
   },
 }

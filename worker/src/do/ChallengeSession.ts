@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
-  actionLimit, type AnamorphosisAnswer, type Challenge, type FlashlightActionResult, type Verdict,
+  actionLimit, type AnamorphosisAngles, type Challenge, type FlashlightActionResult, type Signal, type Verdict,
 } from '@captchlm/shared'
 import { tracing } from '../challenges/tracing'
 import { anamorphosis } from '../challenges/anamorphosis'
@@ -9,7 +9,7 @@ import { flashlight, type FlashlightSolution } from '../challenges/flashlight'
 
 type Solutions = {
   tracing: number
-  anamorphosis: AnamorphosisAnswer
+  anamorphosis: AnamorphosisAngles
   net: NetSolution
   flashlight: FlashlightSolution
 }
@@ -17,6 +17,8 @@ const challenges: {
   [K in Challenge['type']]: {
     issue(): { data: Extract<Challenge, { type: K }>['data'], solution: Solutions[K] }
     judge(answer: unknown, solution: Solutions[K]): boolean | null
+    /** 操作の人間らしさを測る。judge で形を確かめた回答だけを渡す。 */
+    measure(answer: object, solution: Solutions[K], now: number): Signal[] | null
   }
 } = { tracing, anamorphosis, net, flashlight }
 
@@ -34,8 +36,10 @@ interface State<K extends Challenge['type'] = Challenge['type']> {
   passed: boolean
 }
 
-function judge<K extends Challenge['type']>(answer: unknown, state: State<K>) {
-  return challenges[state.type].judge(answer, state.solution)
+function judge<K extends Challenge['type']>(answer: unknown, { type, solution }: State<K>) {
+  const correct = challenges[type].judge(answer, solution)
+  const signals = correct === null ? null : challenges[type].measure(answer as object, solution, Date.now())
+  return correct === null || !signals ? null : { correct, signals }
 }
 
 export class ChallengeSession extends DurableObject<Env> {
@@ -62,7 +66,7 @@ export class ChallengeSession extends DurableObject<Env> {
       const result = flashlight.act(action, solution, now)
       if (!result) return 'invalid'
 
-      solution.light = { ...result.light, at: now }
+      solution.log.push({ ...result.light, at: now })
       state.actionsLeft--
       await storage.put('state', state)
       return { ...result, actionsLeft: state.actionsLeft } satisfies FlashlightActionResult
@@ -75,15 +79,15 @@ export class ChallengeSession extends DurableObject<Env> {
       if (!state || Date.now() >= state.expiresAt) return 'expired'
       if (state.passed || !state.attemptsLeft) return 'closed'
 
-      const correct = judge(answer, state)
-      if (correct === null) return 'invalid'
+      const judged = judge(answer, state)
+      if (!judged) return 'invalid'
 
       state.attemptsLeft--
-      state.passed = correct
+      state.passed = judged.correct
       await storage.put('state', state)
       const { solution } = state
       const endStar = typeof solution === 'object' && 'tops' in solution ? solution.endStar : undefined
-      return { correct, attemptsLeft: state.attemptsLeft, endStar } satisfies Verdict
+      return { ...judged, attemptsLeft: state.attemptsLeft, endStar } satisfies Verdict
     })
   }
 

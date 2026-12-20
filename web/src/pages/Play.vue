@@ -70,10 +70,10 @@ async function verify(answer: Answer) {
   phase.value = 'checking'
   if (!quiet) message.value = '判定中…'
   try {
-    const { correct, attemptsLeft, ...verdict } = await verifyChallenge(challengeId, answer)
+    const { correct, attemptsLeft, signals, ...verdict } = await verifyChallenge(challengeId, answer)
     endStar.value = verdict.endStar
     if (correct || attemptsLeft === 0) {
-      results.push({ type, passed: correct })
+      results.push({ type, passed: correct, signals })
       result.value = correct ? 'right' : 'wrong'
       phase.value = 'finished'
       message.value = correct ? '正解！' : quiet ? '時間切れ' : '不正解'
