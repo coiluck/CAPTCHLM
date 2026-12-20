@@ -44,7 +44,35 @@ export interface NetAnswer {
   taps: number[]
 }
 
-export type Answer = TracingAnswer | AnamorphosisAnswer | NetAnswer
+export interface FlashlightData {
+  /** 800×640 のキャンバス上の、光の半径 */
+  radius: number
+}
+
+/** 光を向けたい位置 */
+export interface FlashlightAction {
+  x: number
+  y: number
+}
+
+export interface FlashlightActionResult {
+  /** 実際に光が当たっている位置。速すぎる移動には遅れてついてくる。 */
+  light: FlashlightAction
+  /** 光の中で物があるマス。キャンバスを4刻みで分けた 200×160 マスの、左上から横方向に数えた番号。 */
+  cells: number[]
+  actionsLeft: number
+}
+
+/** 押した位置 */
+export interface FlashlightAnswer {
+  x: number
+  y: number
+}
+
+/** 1問で操作を送れる回数 */
+export const actionLimit = 200
+
+export type Answer = TracingAnswer | AnamorphosisAnswer | NetAnswer | FlashlightAnswer
 
 export type Challenge = {
   challengeId: string
@@ -53,6 +81,7 @@ export type Challenge = {
   | { type: 'tracing', data: TracingData }
   | { type: 'anamorphosis', data: AnamorphosisData }
   | { type: 'net', data: NetData }
+  | { type: 'flashlight', data: FlashlightData }
 )
 
 export interface Verdict {

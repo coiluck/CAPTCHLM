@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { ref, shallowRef, type Component } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Answer, Challenge } from '@captchlm/shared'
-import { issueChallenge, verifyChallenge } from '../api/challenges'
+import type { Answer, Challenge, FlashlightAction } from '@captchlm/shared'
+import { actChallenge, issueChallenge, verifyChallenge } from '../api/challenges'
 import { ApiError } from '../api/client'
 import Tracing from '../challenges/Tracing.vue'
 import Anamorphosis from '../challenges/Anamorphosis.vue'
 import Net from '../challenges/Net.vue'
+import Flashlight from '../challenges/Flashlight.vue'
 import { questionCount, results } from '../results'
 
-const views: Record<Challenge['type'], Component> = { tracing: Tracing, anamorphosis: Anamorphosis, net: Net }
+const views: Record<Challenge['type'], Component> = {
+  tracing: Tracing, anamorphosis: Anamorphosis, net: Net, flashlight: Flashlight,
+}
 const router = useRouter()
 
 // 重複なしでランダムに選ぶ。
@@ -43,6 +46,21 @@ async function start() {
   show(await issue(index.value))
 }
 
+function fail(error: unknown, fallback: string) {
+  phase.value = 'failed'
+  message.value = error instanceof ApiError && error.status === 410 ? '制限時間を過ぎました' : fallback
+}
+
+async function act(action: FlashlightAction) {
+  const challenge = current.value!
+  try {
+    return await actChallenge(challenge.challengeId, action)
+  } catch (error) {
+    // 回答したあとに届いた操作のエラーは無視する。
+    if (challenge === current.value && phase.value === 'ready') fail(error, '通信できませんでした')
+  }
+}
+
 async function verify(answer: Answer) {
   if (!current.value || phase.value !== 'ready') return
   const { challengeId, type } = current.value
@@ -67,10 +85,7 @@ async function verify(answer: Answer) {
     result.value = 'wrong'
     message.value = `不正解。あと${attemptsLeft}回挑戦できます`
   } catch (error) {
-    phase.value = 'failed'
-    message.value = error instanceof ApiError && error.status === 410
-      ? '制限時間を過ぎました'
-      : '判定結果を取得できませんでした'
+    fail(error, '判定結果を取得できませんでした')
   }
 }
 
@@ -118,7 +133,7 @@ start()
             :data="current.data"
             :disabled="phase !== 'ready'"
             :result="result"
-            v-bind="current.type === 'net' ? { endStar } : {}"
+            v-bind="current.type === 'net' ? { endStar } : current.type === 'flashlight' ? { act } : {}"
             @answer="verify"
           />
           <p role="status">{{ message }}</p>
