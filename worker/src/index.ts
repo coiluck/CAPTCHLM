@@ -1,9 +1,15 @@
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { isChallengeType } from './do/ChallengeSession'
 
 export { ChallengeSession } from './do/ChallengeSession'
 
 const app = new Hono<{ Bindings: Env }>()
+
+// フロントは GitHub Pages で配信するので、API とはオリジンが違う。
+app.use('/api/*', cors({
+  origin: 'https://coiluck.github.io', allowMethods: ['POST'], allowHeaders: ['Content-Type'], maxAge: 86400,
+}))
 
 app.post('/api/challenges', async c => {
   const body = await c.req.json().catch(() => null)

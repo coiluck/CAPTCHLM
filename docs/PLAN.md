@@ -34,8 +34,8 @@ LLM（特にスクショを見て操作するエージェント）には解き�
 
 - [x] pnpm workspace で worker / web を作る（Hono + cf CLI、Vite、TypeScript）
 - [x] shared/ を作る
-- [ ] API のドメインを決め、CORS を設定する
-- [ ] GitHub Actions で web を Pages にデプロイする
+- [x] API のドメインを決め、CORS を設定する
+- [x] GitHub Actions で web を Pages にデプロイする
 - [x] Durable Object で1問単位の状態、期限、試行回数、合格済み状態を管理する
 - [x] 出題・回答の共通 API、課題レジストリ、共有の型を作る
 - [x] 操作の共通 API（方式B）を作る
