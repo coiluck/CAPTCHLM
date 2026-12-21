@@ -8,7 +8,7 @@ const app = new Hono<{ Bindings: Env }>()
 
 // フロントは GitHub Pages で配信するので、API とはオリジンが違う。
 app.use('/api/*', cors({
-  origin: 'https://coiluck.github.io', allowMethods: ['POST'], allowHeaders: ['Content-Type'], maxAge: 86400,
+  origin: 'https://coiluck.moe', allowMethods: ['POST'], allowHeaders: ['Content-Type'], maxAge: 86400,
 }))
 
 app.post('/api/challenges', async c => {
