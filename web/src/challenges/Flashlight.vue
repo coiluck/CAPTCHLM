@@ -19,12 +19,15 @@ const width = 800
 const height = 640
 
 const cellSize = 4
+// 光が1ミリ秒に動ける距離。worker/src/challenges/flashlight.ts の lightSpeed とそろえる。
+const lightSpeed = 1.5
 
-// これまでに見えたマス。1マスを1ピクセルで描いておく。
+// これまでに受け取ったマス。1マスを1ピクセルで描いておく。
 const seen = new OffscreenCanvas(width / cellSize, height / cellSize).getContext('2d')!
 let target: FlashlightAction | undefined
+// 光を向けている位置
 let light: FlashlightAction | undefined
-// 画面に描く光の位置。light へなめらかに近づける。
+// 画面に描く光の位置。Worker の返事を待たずに、light へなめらかに近づける。
 let shown: FlashlightAction | undefined
 let looking = false
 let frameId = 0
@@ -51,11 +54,13 @@ function draw() {
 }
 
 function glide(now: number) {
-  const step = 1 - Math.exp((frameTime - now) / 50)
+  const elapsed = Math.max(0, now - frameTime)
   frameTime = now
   const dx = light!.x - shown!.x
   const dy = light!.y - shown!.y
-  const arrived = Math.hypot(dx, dy) < .5
+  const distance = Math.hypot(dx, dy)
+  const arrived = distance < .5
+  const step = arrived ? 1 : Math.min(1 - Math.exp(-elapsed / 50), lightSpeed * elapsed / distance)
   shown = arrived ? light : { x: shown!.x + dx * step, y: shown!.y + dy * step }
   draw()
   frameId = arrived ? 0 : requestAnimationFrame(glide)
@@ -70,19 +75,15 @@ async function look() {
     const pause = new Promise(resolve => setTimeout(resolve, 100))
     const result = await props.act(goal)
     if (!result || props.disabled || !canvas.value) break
-    light = result.light
-    shown ??= light
     actionsLeft.value = result.actionsLeft
     for (const cell of result.cells) {
       seen.fillRect(cell % seen.canvas.width, Math.floor(cell / seen.canvas.width), 1, 1)
     }
-    if (!frameId) {
-      frameTime = performance.now()
-      frameId = requestAnimationFrame(glide)
-    }
-    if (target === goal && light.x === goal.x && light.y === goal.y) target = undefined
+    draw()
+    const { x, y } = result.light
+    if (target === goal && x === goal.x && y === goal.y) target = undefined
     // 電池が切れたら、最後に照らした場所を回答にする。
-    if (!result.actionsLeft) emit('answer', light)
+    if (!result.actionsLeft) emit('answer', result.light)
     await pause
   }
   looking = false
@@ -109,7 +110,12 @@ function move(event: PointerEvent) {
   // 押したときの手ぶれでは動かさない。
   if (pressed && Math.hypot(point.x - pressed.x, point.y - pressed.y) < 15) return
   pressed = undefined
-  target = point
+  target = light = point
+  shown ??= point
+  if (!frameId) {
+    frameTime = performance.now()
+    frameId = requestAnimationFrame(glide)
+  }
   look()
 }
 

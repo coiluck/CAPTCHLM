@@ -4,6 +4,8 @@ import { grade } from './signals'
 const width = 800
 const height = 640
 const lightRadius = 100
+// マスを返す範囲の半径。通信を待つあいだに光が動いても物が遅れて現れないように、光より広くする。
+const revealRadius = 200
 // 光が1ミリ秒に動ける距離
 const lightSpeed = 1.5
 const cellSize = 4
@@ -81,13 +83,13 @@ function covers({ kind, x, y, angle }: Item, pointX: number, pointY: number) {
   return inside
 }
 
-// 光の中で物があるマス。物の形や種類を別の形で渡さないように、見えるマスだけを返す。
-function litCells(light: FlashlightAction, items: Item[]) {
-  const near = items.filter(item => Math.hypot(item.x - light.x, item.y - light.y) < lightRadius + itemRadius)
+// 光の周りで物があるマス。物の形や種類を別の形で渡さないように、マスの番号だけを返す。
+function nearbyCells(light: FlashlightAction, items: Item[]) {
+  const near = items.filter(item => Math.hypot(item.x - light.x, item.y - light.y) < revealRadius + itemRadius)
   // 光の周りだけを調べる。
   const range = (center: number, size: number) => [
-    Math.max(0, Math.floor((center - lightRadius) / cellSize)),
-    Math.min(size, Math.ceil((center + lightRadius) / cellSize)),
+    Math.max(0, Math.floor((center - revealRadius) / cellSize)),
+    Math.min(size, Math.ceil((center + revealRadius) / cellSize)),
   ]
   const [left, right] = range(light.x, width / cellSize)
   const [top, bottom] = range(light.y, height / cellSize)
@@ -96,7 +98,7 @@ function litCells(light: FlashlightAction, items: Item[]) {
     for (let column = left; column < right; column++) {
       const x = (column + .5) * cellSize
       const y = (row + .5) * cellSize
-      if (Math.hypot(x - light.x, y - light.y) < lightRadius
+      if (Math.hypot(x - light.x, y - light.y) < revealRadius
         && near.some(item => Math.hypot(item.x - x, item.y - y) < itemRadius + cellSize && covers(item, x, y))) {
         cells.push(row * width / cellSize + column)
       }
@@ -145,7 +147,7 @@ export const flashlight = {
       }
     }
     log.push({ ...light, at: now })
-    return { light, cells: litCells(light, items) }
+    return { light, cells: nearbyCells(light, items) }
   },
   judge(answer: unknown, { items }: FlashlightSolution) {
     const point = readPoint(answer)

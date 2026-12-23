@@ -74,7 +74,7 @@ export interface FlashlightAction {
 export interface FlashlightActionResult {
   /** 実際に光が当たっている位置。速すぎる移動には遅れてついてくる。 */
   light: FlashlightAction
-  /** 光の中で物があるマス。キャンバスを4刻みで分けた 200×160 マスの、左上から横方向に数えた番号。 */
+  /** 光の中心から200以内で物があるマス。画面には光の中だけを描く。キャンバスを4刻みで分けた 200×160 マスの、左上から横方向に数えた番号。 */
   cells: number[]
   actionsLeft: number
 }

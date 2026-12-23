@@ -27,17 +27,17 @@ describe('flashlight.issue', () => {
 })
 
 describe('flashlight.act', () => {
-  it('光の中のマスだけを返し、位置を変えても同じ場所のマスは変わらない', () => {
+  it('光の中心から200以内のマスだけを返し、位置を変えても同じ場所のマスは変わらない', () => {
     const { solution } = problems[0]
     const spots = Array.from({ length: 17 * 14 }, (_, i) => ({ x: i % 17 * 50, y: Math.floor(i / 17) * 50 }))
     const results = spots.map(spot => flashlight.act(spot, { ...solution, log: [] }, 0)!.cells)
     const all = new Set(results.flat())
     results.forEach((cells, i) => {
-      const inLight = [...all].filter(cell => {
+      const nearby = [...all].filter(cell => {
         const [x, y] = center(cell)
-        return Math.hypot(x - spots[i].x, y - spots[i].y) < 100
+        return Math.hypot(x - spots[i].x, y - spots[i].y) < 200
       })
-      expect(cells).toEqual(inLight.sort((a, b) => a - b))
+      expect(cells).toEqual(nearby.sort((a, b) => a - b))
     })
   })
 

@@ -145,6 +145,7 @@ function frame(now: number) {
 // 引いているあいだ、0.1秒以上の間隔をあけて箱の位置を問い合わせる。離したら、待たずにすぐ知らせる。
 async function pull(held: Pull) {
   const { box } = held
+  let repliedAt = performance.now()
   while (true) {
     const release = held.released
     const pause = new Promise<void>(resolve => {
@@ -154,8 +155,11 @@ async function pull(held: Pull) {
     const result = await props.act({ box, ...held.finger, release })
     if (!result || held.placed || props.disabled || !canvas.value) break
     const { x, y, actionsLeft } = result
+    const interval = performance.now() - repliedAt
+    repliedAt += interval
     if (release) glide(box, homes[box], 260)
-    else glide(box, { x, y }, 110)
+    // 次の返事が来る前に止まらないように、返事の間隔より少し長くかけて動かす。
+    else glide(box, { x, y }, Math.min(300, interval * 1.1))
     if (!actionsLeft) {
       exhausted.value = true
       emit('answer', { box: null })
